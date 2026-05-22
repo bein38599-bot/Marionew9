@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MarioApP</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    -webkit-tap-highlight-color:transparent;
+}
+
+body{
+    overflow:hidden;
+    background:#c8102e;
+    font-family:Arial,sans-serif;
+}
+
+canvas{
+    display:block;
+}
+
+#ui{
+    position:fixed;
+    top:10px;
+    left:10px;
+    z-index:10;
+    color:white;
+    text-shadow:2px 2px 6px black;
+}
+
+#title{
+    font-size:35px;
+    font-weight:bold;
+}
+
+#score,
+#record{
+    font-size:22px;
+    margin-top:5px;
+}
+
+#msg{
+    position:fixed;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    text-align:center;
+    color:white;
+    font-size:32px;
+    font-weight:bold;
+    text-shadow:3px 3px 10px black;
+    z-index:20;
+}
+
+#msg small{
+    display:block;
+    margin-top:10px;
+    font-size:18px;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+    <div id="title">MarioApP</div>
+    <div id="score">Pontos: 0</div>
+    <div id="record">Recorde: 0</div>
+</div>
+
+<div id="msg">
+    Toque para começar
+    <small>Pule os obstáculos</small>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+const scoreEl = document.getElementById("score");
+const recordEl = document.getElementById("record");
+const msg = document.getElementById("msg");
+
+let gameStarted = false;
+let gameOver = false;
+
+let score = 0;
+let speed = 7;
+
+let highscore =
+localStorage.getItem("marioapprecord") || 0;
+
+recordEl.innerHTML = "Recorde: " + highscore;
+
+const gravity = 1;
+
+const player = {
+    x:140,
+    y:canvas.height - 190,
+    vy:0,
+    jumping:false
+};
+
+const obstacles = [];
+const birds = [];
+const rain = [];
+
+function jump(){
+
+    if(!player.jumping){
+
+        player.vy = -18;
+        player.jumping = true;
+
+    }
+
+}
+
+document.addEventListener("touchstart",tap);
+document.addEventListener("mousedown",tap);
+
+function tap(){
+
+    if(!gameStarted){
+
+        gameStarted = true;
+        msg.style.display = "none";
+
+    }
+
+    if(gameOver){
+
+        restart();
+        return;
+
+    }
+
+    jump();
+
+}
+
+function restart(){
+
+    score = 0;
+    speed = 7;
+
+    obstacles.length = 0;
+
+    gameOver = false;
+
+    player.y = canvas.height - 190;
+    player.vy = 0;
+
+    msg.style.display = "none";
+
+}
+
+function createObstacle(){
+
+    obstacles.push({
+
+        x:canvas.width + 50,
+        y:canvas.height - 120,
+        w:20,
+        h:40
+
+    });
+
+}
+
+function createBird(){
+
+    birds.push({
+
+        x:Math.random()*canvas.width,
+        y:canvas.height - 270 + Math.random()*40
+
+    });
+
+}
+
+for(let i=0;i<7;i++){
+    createBird();
+}
+
+for(let i=0;i<150;i++){
+
+    rain.push({
+
+        x:Math.random()*canvas.width,
+        y:Math.random()*canvas.height,
+        speed:4 + Math.random()*5,
+        len:10 + Math.random()*10
+
+    });
+
+}
+
+function vibrate(){
+
+    if(navigator.vibrate){
+
+        navigator.vibrate([300,100,300]);
+
+    }
+
+}
+
+function gameOverSound(){
+
+    const audio =
+    new(window.AudioContext ||
+    window.webkitAudioContext)();
+
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+
+    osc.connect(gain);
+    gain.connect(audio.destination);
+
+    osc.type = "square";
+    osc.frequency.value = 120;
+
+    osc.start();
+
+    gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        audio.currentTime + 0.5
+    );
+
+}
+
+function drawBike(){
+
+    const x = player.x;
+    const y = player.y;
+
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 4;
+
+    // rodas
+    ctx.beginPath();
+    ctx.arc(x-25,y+60,18,0,Math.PI*2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x+25,y+60,18,0,Math.PI*2);
+    ctx.stroke();
+
+    // bicicleta
+    ctx.beginPath();
+
+    ctx.moveTo(x-25,y+60);
+    ctx.lineTo(x,y+30);
+
+    ctx.lineTo(x+10,y+60);
+
+    ctx.lineTo(x-25,y+60);
+
+    ctx.moveTo(x,y+30);
+    ctx.lineTo(x+25,y+60);
+
+    ctx.moveTo(x+5,y+25);
+    ctx.lineTo(x+20,y+15);
+
+    ctx.moveTo(x-5,y+25);
+    ctx.lineTo(x-15,y+15);
+
+    ctx.stroke();
+
+    // cabeça
+    ctx.beginPath();
+    ctx.arc(x,y-15,10,0,Math.PI*2);
+    ctx.stroke();
+
+    // corpo
+    ctx.beginPath();
+    ctx.moveTo(x,y-5);
+    ctx.lineTo(x,y+20);
+
+    // braços
+    ctx.moveTo(x,y+5);
+    ctx.lineTo(x+15,y+15);
+
+    ctx.moveTo(x,y+5);
+    ctx.lineTo(x-10,y+15);
+
+    // pernas
+    ctx.moveTo(x,y+20);
+    ctx.lineTo(x-8,y+40);
+
+    ctx.moveTo(x,y+20);
+    ctx.lineTo(x+10,y+40);
+
+    ctx.stroke();
+
+}
+
+function drawObstacle(o){
+
+    ctx.fillStyle = "#111";
+    ctx.fillRect(o.x,o.y,o.w,o.h);
+
+    ctx.fillStyle = "yellow";
+    ctx.fillRect(o.x+5,o.y+5,5,5);
+
+}
+
+function drawBird(b){
+
+    ctx.fillStyle = "white";
+
+    ctx.beginPath();
+    ctx.moveTo(b.x,b.y);
+    ctx.lineTo(b.x+10,b.y-6);
+    ctx.lineTo(b.x+20,b.y);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(b.x+20,b.y);
+    ctx.lineTo(b.x+30,b.y-6);
+    ctx.lineTo(b.x+40,b.y);
+    ctx.fill();
+
+}
+
+function drawRain(){
+
+    ctx.strokeStyle = "#8fd3ff";
+    ctx.lineWidth = 2;
+
+    rain.forEach(r=>{
+
+        ctx.beginPath();
+        ctx.moveTo(r.x,r.y);
+        ctx.lineTo(r.x,r.y+r.len);
+        ctx.stroke();
+
+        r.y += r.speed;
+
+        if(r.y > canvas.height){
+
+            r.y = -20;
+            r.x = Math.random()*canvas.width;
+
+        }
+
+    });
+
+}
+
+function drawFootball(){
+
+    ctx.fillStyle = "#2d6a4f";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 4;
+
+    ctx.strokeRect(
+        50,
+        100,
+        canvas.width-100,
+        canvas.height-250
+    );
+
+    ctx.beginPath();
+    ctx.arc(
+        canvas.width/2,
+        canvas.height/2,
+        80,
+        0,
+        Math.PI*2
+    );
+    ctx.stroke();
+
+}
+
+function drawMarathon(){
+
+    ctx.fillStyle = "#87ceeb";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle = "#555";
+    ctx.fillRect(
+        0,
+        canvas.height-180,
+        canvas.width,
+        180
+    );
+
+    ctx.strokeStyle = "white";
+
+    for(let i=0;i<20;i++){
+
+        ctx.strokeRect(
+            i*100,
+            canvas.height-100,
+            50,
+            10
+        );
+
+    }
+
+}
+
+function drawWar(){
+
+    ctx.fillStyle = "#5c4033";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle = "#444";
+    ctx.fillRect(
+        0,
+        canvas.height-150,
+        canvas.width,
+        150
+    );
+
+    for(let i=0;i<20;i++){
+
+        ctx.fillStyle = "#222";
+
+        ctx.beginPath();
+        ctx.arc(
+            Math.random()*canvas.width,
+            Math.random()*canvas.height,
+            20+Math.random()*50,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+
+    }
+
+}
+
+function drawBeach(){
+
+    ctx.fillStyle = "#6ec6ff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle = "#00a8e8";
+    ctx.fillRect(
+        0,
+        canvas.height-230,
+        canvas.width,
+        100
+    );
+
+    ctx.fillStyle = "#f4d58d";
+    ctx.fillRect(
+        0,
+        canvas.height-130,
+        canvas.width,
+        130
+    );
+
+    ctx.fillStyle = "yellow";
+
+    ctx.beginPath();
+    ctx.arc(
+        canvas.width-120,
+        100,
+        50,
+        0,
+        Math.PI*2
+    );
+    ctx.fill();
+
+}
+
+function drawBackground(){
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    if(score < 5000){
+
+        const colors = [
+            "#c8102e",
+            "#004e98",
+            "#198754",
+            "#6f42c1",
+            "#ff8800"
+        ];
+
+        canvas.style.background =
+        colors[Math.floor(score/1000)%colors.length];
+
+    }
+
+    if(score >= 5000 && score < 6000){
+
+        drawBeach();
+
+    }
+
+    if(score >= 6000){
+
+        const phase =
+        Math.floor(score/1000)%3;
+
+        if(phase === 0){
+            drawFootball();
+        }
+
+        if(phase === 1){
+            drawMarathon();
+        }
+
+        if(phase === 2){
+            drawWar();
+        }
+
+    }
+
+}
+
+function update(){
+
+    requestAnimationFrame(update);
+
+    drawBackground();
+
+    // texto fundo
+    ctx.fillStyle = "rgba(255,255,255,0.15)";
+    ctx.font = "bold 58px Arial";
+
+    ctx.fillText(
+        "João Felipe irmão do jorel",
+        20,
+        canvas.height/2
+    );
+
+    // chão
+    ctx.fillStyle = "#222";
+    ctx.fillRect(
+        0,
+        canvas.height-80,
+        canvas.width,
+        80
+    );
+
+    // chuva
+    if(score >= 3000 && score < 5000){
+        drawRain();
+    }
+
+    drawBike();
+
+    // pássaros
+    birds.forEach(b=>{
+
+        drawBird(b);
+
+        b.x -= speed-2;
+
+        if(b.x < -50){
+
+            b.x =
+            canvas.width + Math.random()*300;
+
+            b.y =
+            canvas.height - 270 +
+            Math.random()*40;
+
+        }
+
+    });
+
+    // obstáculos
+    obstacles.forEach((o,index)=>{
+
+        drawObstacle(o);
+
+        o.x -= speed;
+
+        if(
+
+            player.x + 30 > o.x &&
+            player.x - 30 < o.x + o.w &&
+            player.y + 80 > o.y
+
+        ){
+
+            gameOver = true;
+
+            vibrate();
+            gameOverSound();
+
+            if(score > highscore){
+
+                highscore = score;
+
+                localStorage.setItem(
+                    "marioapprecord",
+                    highscore
+                );
+
+            }
+
+            recordEl.innerHTML =
+            "Recorde: " + highscore;
+
+            msg.innerHTML =
+            "GAME OVER<br>Pontos: " + score +
+            "<small>Toque para reiniciar</small>";
+
+            msg.style.display = "block";
+
+        }
+
+        if(o.x < -50){
+            obstacles.splice(index,1);
+        }
+
+    });
+
+    if(gameStarted && !gameOver){
+
+        score++;
+
+        if(score % 1000 === 0){
+            speed += 1.5;
+        }
+
+        if(score % 75 === 0){
+            createObstacle();
+        }
+
+        player.vy += gravity;
+        player.y += player.vy;
+
+        if(player.y >= canvas.height - 190){
+
+            player.y = canvas.height - 190;
+            player.vy = 0;
+            player.jumping = false;
+
+        }
+
+        scoreEl.innerHTML =
+        "Pontos: " + score;
+
+        if(score > highscore){
+
+            recordEl.innerHTML =
+            "NOVO RECORDE: " + score;
+
+        }
+
+    }
+
+}
+
+update();
+
+window.addEventListener("resize",()=>{
+
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+
+});
+
+</script>
+
+</body>
+</html>
